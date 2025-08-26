@@ -1,36 +1,46 @@
-name: GitFlow CI
+name: Multi-Stage Pipeline
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+    branches:
+      - main
+      - develop
+      - 'feature/*'
 
 jobs:
-  build-test:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@v3
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
           python-version: '3.10'
-
-      - name: Cache pip
-        uses: actions/cache@v3
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-python-3.10
-
       - name: Install dependencies
         run: pip install -r requirements.txt
-
       - name: Run tests
-        run: pytest --junitxml=results.xml
+        run: pytest --maxfail=1 --disable-warnings -q
 
-      - name: Upload test results
-        uses: actions/upload-artifact@v4
-        with:
-          name: junit-results
-          path: results.xml
+  deploy_staging:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      - name: Deploy to staging
+        run: echo "Deploying to staging..."
+    environment:
+      name: staging
+      # optional: require manual approval in GitHub environment
+
+  deploy_production:
+    needs: deploy_staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      - name: Deploy to production
+        run: echo "Deploying to production..."
+    environment:
+      name: production
+      # Enabling 'Required reviewers' in the GitHub repo environment will create an approval gate
